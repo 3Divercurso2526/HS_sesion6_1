@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel Docente | Evaluación Continua Sembrando Futuro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
+    <!-- Librería para iconos -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; }
+        
+        /* Estilos para los botones de puntuación */
+        .score-btn {
+            transition: all 0.15s ease-in-out;
+            border: 1px solid #e5e7eb;
+        }
+        .score-btn:hover:not(.active) { background-color: #f9fafb; transform: translateY(-1px); }
+        
+        /* Estados activos de los botones */
+        .score-btn.active[data-val="1"] { background-color: #fee2e2; border-color: #ef4444; color: #991b1b; font-weight: bold; box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.2); }
+        .score-btn.active[data-val="2"] { background-color: #fef3c7; border-color: #f59e0b; color: #92400e; font-weight: bold; box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.2); }
+        .score-btn.active[data-val="3"] { background-color: #dbeafe; border-color: #3b82f6; color: #1e40af; font-weight: bold; box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2); }
+        .score-btn.active[data-val="4"] { background-color: #dcfce7; border-color: #22c55e; color: #166534; font-weight: bold; box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.2); }
+
+        /* Transiciones suaves */
+        .accordion-content { transition: max-height 0.3s ease-out, opacity 0.3s ease-out; max-height: 0; opacity: 0; overflow: hidden; }
+        .accordion-content.open { max-height: 2000px; opacity: 1; }
+        .chevron { transition: transform 0.3s; }
+        .chevron.rotate { transform: rotate(180deg); }
+
+        /* Sticky footer */
+        .sticky-footer {
+            position: fixed; bottom: 0; left: 0; right: 0;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(8px);
+            border-top: 1px solid #e5e7eb;
+            box-shadow: 0 -4px 6px -1px rgba(0, 0, 0, 0.1);
+            z-index: 50;
+        }
+
+        @media print {
+            .no-print { display: none !important; }
+            body { background: white; padding-bottom: 0; }
+            .sticky-footer { position: static; box-shadow: none; border: none; }
+            .accordion-content { max-height: none !important; opacity: 1 !important; display: block !important; }
+            .card { break-inside: avoid; border: 1px solid #ccc; box-shadow: none; }
+        }
+    </style>
+</head>
+<body class="pb-32 text-gray-800">
+
+    <!-- NAVBAR -->
+    <nav class="bg-green-700 text-white shadow-lg sticky top-0 z-40 no-print">
+        <div class="container mx-auto px-4 py-3 flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <div class="bg-white/20 p-2 rounded-lg"><i class="fa-solid fa-seedling"></i></div>
+                <div>
+                    <h1 class="text-lg font-bold leading-tight">Evaluación Continua</h1>
+                    <p class="text-green-200 text-xs">Sembrando Futuro 2025</p>
+                </div>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="mostrarResumen()" class="bg-green-800 hover:bg-green-900 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-2">
+                    <i class="fa-solid fa-chart-simple"></i> <span class="hidden sm:inline">Resumen Global</span>
+                </button>
+                <button onclick="resetearDatos()" class="bg-red-600/80 hover:bg-red-700 text-white px-3 py-2 rounded-lg text-sm transition-colors" title="Borrar todo">
+                    <i class="fa-solid fa-trash"></i>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mx-auto px-4 py-6 max-w-5xl">
+
+        <!-- SELECTOR DE EQUIPOS (TABS) -->
+        <div class="bg-white rounded-xl shadow-sm p-2 mb-6 flex overflow-x-auto gap-2 no-print scrollbar-hide">
+            <!-- Se genera con JS -->
+            <div id="teamTabs" class="flex gap-2 w-full"></div>
+        </div>
+
+        <!-- CABECERA DEL EQUIPO -->
+        <div class="bg-white rounded-xl shadow-sm p-6 mb-6 border-l-4 border-green-500 relative overflow-hidden">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 relative z-10">
+                <div>
+                    <h2 class="text-2xl font-black text-gray-800" id="teamNameDisplay">Equipo 1</h2>
+                    <div class="flex flex-wrap gap-2 mt-2" id="membersContainer">
+                        <!-- Inputs de miembros se generan aquí -->
+                    </div>
+                </div>
+                <div class="text-right bg-gray-50 p-3 rounded-lg border border-gray-100">
+                    <div class="text-xs text-gray-500 uppercase font-bold tracking-wider">Nota Actual</div>
+                    <div class="text-4xl font-black text-gray-800 leading-none" id="headerScore">0.0</div>
+                    <div class="text-xs text-gray-400 mt-1 font-medium" id="headerGrade">Sin Calificar</div>
+                </div>
+            </div>
+            <!-- Decoración de fondo -->
+            <i class="fa-solid fa-users absolute -right-6 -bottom-6 text-9xl text-gray-50 z-0"></i>
+        </div>
+
+        <!-- CONTENEDOR DE SESIONES (ACORDEONES) -->
+        <div id="sessionsContainer" class="space-y-4">
+            <!-- Las sesiones se generan dinámicamente con JS -->
+        </div>
+
+    </div>
+
+    <!-- FOOTER FLOTANTE -->
+    <div class="sticky-footer no-print">
+        <div class="container mx-auto px-4 py-3 flex justify-between items-center">
+            <div class="flex items-center gap-4">
+                <div class="hidden md:block">
+                    <div class="text-xs text-gray-500">Puntos Totales</div>
+                    <div class="font-black text-xl"><span id="footerPoints">0</span> <span class="text-gray-400 text-sm">/ 168</span></div>
+                </div>
+                <div class="h-8 w-px bg-gray-300 hidden md:block"></div>
+                <div>
+                    <div class="text-xs text-gray-500">Porcentaje</div>
+                    <div class="font-black text-2xl text-green-600" id="footerPercentage">0%</div>
+                </div>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="exportarJSON()" class="bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 px-4 py-2 rounded-lg font-bold text-sm shadow-sm transition-all">
+                    <i class="fa-solid fa-download mr-1"></i> JSON
+                </button>
+                <button onclick="window.print()" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-bold text-sm shadow-md hover:shadow-lg transition-all">
+                    <i class="fa-solid fa-print mr-1"></i> Imprimir
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL RESUMEN -->
+    <div id="summaryModal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4 backdrop-blur-sm no-print">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
+            <div class="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50">
+                <h2 class="text-2xl font-bold text-gray-800"><i class="fa-solid fa-chart-pie text-green-600 mr-2"></i> Resumen de Clase</h2>
+                <button onclick="document.getElementById('summaryModal').classList.add('hidden')" class="text-gray-400 hover:text-gray-600 transition-colors">
+                    <i class="fa-solid fa-xmark text-2xl"></i>
+                </button>
+            </div>
+            <div class="p-6 overflow-y-auto bg-white" id="summaryContent">
+                <!-- Tabla generada por JS -->
+            </div>
+            <div class="p-4 border-t border-gray-100 bg-gray-50 text-right">
+                <button onclick="document.getElementById('summaryModal').classList.add('hidden')" class="bg-gray-800 text-white px-6 py-2 rounded-lg font-medium hover:bg-gray-900">Cerrar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- CONFIGURACIÓN DE DATOS ---
+        const TOTAL_TEAMS = 5;
+        const ROLES = [
+            { id: 'bio', icon: 'fa-leaf', label: 'Biólogo', color: 'green' },
+            { id: 'tec', icon: 'fa-microchip', label: 'Tecnológico', color: 'blue' },
+            { id: 'dis', icon: 'fa-pen-ruler', label: 'Diseñador', color: 'purple' },
+            { id: 'com', icon: 'fa-bullhorn', label: 'Comm. Mgr', color: 'yellow' }
+        ];
+
+        const SESSIONS = [
+            {
+                id: 's1', title: 'Sesión 1: Lanzamiento', max: 20,
+                indicators: [
+                    'Participación activa en reflexión individual',
+                    'Capacidad para formar equipo equilibrado',
+                    'Creatividad en nombre y eslogan',
+                    'Claridad en misión y valores',
+                    'Completitud de Ficha de Creación'
+                ]
+            },
+            {
+                id: 's2', title: 'Sesión 2: Análisis y Padlet', max: 20,
+                indicators: [
+                    'Comprensión del Pliego de Licitación',
+                    'Identificación correcta de los 3 entregables',
+                    'Identificación correcta de los 4 criterios',
+                    'Creación y configuración del Padlet',
+                    'Primera publicación con contenido de calidad'
+                ]
+            },
+            {
+                id: 's3', title: 'Sesión 3: Taller por Roles', max: 28,
+                indicators: [
+                    'Comprensión del enfoque inclusivo',
+                    'Distribución efectiva del trabajo',
+                    'Investigación Biólogo/a',
+                    'Investigación Tecnológico/a',
+                    'Trabajo Diseñador/a',
+                    'Trabajo Community Manager',
+                    'Documentación en Padlet'
+                ]
+            },
+            {
+                id: 's4', title: 'Sesión 4: Propuesta y Pitch', max: 36,
+                indicators: [
+                    'Resumen ejecutivo (Programador)',
+                    'Contexto y requisitos (Biólogo)',
+                    'Plan tecnológico (Programador)',
+                    'Diseño con DUA (Diseñador)',
+                    'Plan de cultivos (Biólogo)',
+                    'Cronograma y presupuesto (Todos)',
+                    'Presentación visual (Diseñador)',
+                    'Google Site creado (Community)',
+                    'Redes sociales (Community)'
+                ]
+            },
+            {
+                id: 's5', title: 'Sesión 5: Ensayo General', max: 36,
+                indicators: [
+                    'Innovación y creatividad',
+                    'Viabilidad técnica',
+                    'Sostenibilidad y servicio',
+                    'Calidad de la presentación',
+                    'Participación equilibrada',
+                    'Receptividad al feedback',
+                    'Calidad del feedback dado',
+                    'Identificación de mejoras',
+                    'Compromiso con plan de mejora'
+                ]
+            },
+            {
+                id: 'comp', title: 'Competencias Transversales', max: 28,
+                indicators: [
+                    'Trabajo en equipo y cooperación',
+                    'Comunicación efectiva',
+                    'Pensamiento crítico',
+                    'Creatividad e innovación',
+                    'Competencia digital',
+                    'Autonomía y gestión del tiempo',
+                    'Respeto y empatía'
+                ]
+            }
+        ];
+
+        const MAX_SCORE = 168;
+        let currentTeamId = 1;
+        let teamsData = {};
+        
+        // Estado de los acordeones (para que no se cierren al renderizar)
+        const openSessionIds = new Set();
+
+        // --- INICIALIZACIÓN ---
+        document.addEventListener('DOMContentLoaded', () => {
+            loadFromStorage();
+            renderUI();
+            updateGlobalStats();
+        });
+
+        function loadFromStorage() {
+            const stored = localStorage.getItem('sembrandoFuturoData');
+            if (stored) {
+                teamsData = JSON.parse(stored);
+            } else {
+                // Inicializar datos vacíos
+                for (let i = 1; i <= TOTAL_TEAMS; i++) {
+                    teamsData[i] = {
+                        name: `Equipo ${i}`,
+                        members: { bio: '', tec: '', dis: '', com: '' },
+                        scores: {}, // { s1_0: 4, s1_1: 3 ... }
+                        observations: {}
+                    };
+                }
+            }
+        }
+
+        function renderUI() {
+            renderTabs();
+            renderTeamHeader();
+            renderSessions();
+        }
+
+        function renderTabs() {
+            const container = document.getElementById('teamTabs');
+            container.innerHTML = '';
+            for (let i = 1; i <= TOTAL_TEAMS; i++) {
+                const isActive = i === currentTeamId;
+                const btn = document.createElement('button');
+                btn.className = `flex-shrink-0 px-5 py-3 rounded-lg font-bold text-sm transition-all ${
+                    isActive 
+                    ? 'bg-green-600 text-white shadow-md transform scale-105' 
+                    : 'bg-gray-50 text-gray-600 hover:bg-gray-100 border border-gray-200'
+                }`;
+                btn.innerHTML = `<i class="fa-solid fa-users mr-2"></i> Equipo ${i}`;
+                btn.onclick = () => switchTeam(i);
+                container.appendChild(btn);
+            }
+        }
+
+        function renderTeamHeader() {
+            const team = teamsData[currentTeamId];
+            document.getElementById('teamNameDisplay').innerText = team.name;
+            
+            // Render inputs miembros
+            const container = document.getElementById('membersContainer');
+            container.innerHTML = '';
+            ROLES.forEach(role => {
+                const div = document.createElement('div');
+                div.className = `flex items-center bg-${role.color}-50 border border-${role.color}-100 rounded-lg px-3 py-1`;
+                div.innerHTML = `
+                    <i class="fa-solid ${role.icon} text-${role.color}-600 mr-2 text-xs"></i>
+                    <input type="text" 
+                        class="bg-transparent border-none focus:ring-0 text-sm text-gray-700 placeholder-${role.color}-300 w-32" 
+                        placeholder="${role.label}" 
+                        value="${team.members[role.id] || ''}"
+                        oninput="updateMember('${role.id}', this.value)">
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function renderSessions() {
+            const container = document.getElementById('sessionsContainer');
+            container.innerHTML = '';
+            
+            SESSIONS.forEach((session, sIndex) => {
+                // Calcular nota actual de la sesión
+                let currentScore = 0;
+                session.indicators.forEach((_, iIndex) => {
+                    currentScore += (teamsData[currentTeamId].scores[`${session.id}_${iIndex}`] || 0);
+                });
+
+                const card = document.createElement('div');
+                card.className = 'bg-white rounded-xl shadow-sm border border-gray-200 card overflow-hidden';
+                
+                // Comprobar si debe estar abierto
+                const isOpen = openSessionIds.has(session.id);
+                const contentClass = isOpen ? 'accordion-content border-t border-gray-100 open' : 'accordion-content border-t border-gray-100';
+                const chevronClass = isOpen ? 'fa-solid fa-chevron-down text-gray-400 chevron rotate' : 'fa-solid fa-chevron-down text-gray-400 chevron';
+
+                // Cabecera Acordeón
+                card.innerHTML = `
+                    <div class="p-4 bg-gray-50 cursor-pointer flex justify-between items-center hover:bg-gray-100 transition-colors" onclick="toggleAccordion('${session.id}')">
+                        <div class="flex items-center gap-3">
+                            <div class="w-8 h-8 rounded-full bg-white border border-gray-200 flex items-center justify-center text-green-600 font-bold shadow-sm text-sm">
+                                ${sIndex + 1}
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-gray-800 text-sm md:text-base">${session.title}</h3>
+                                <div class="w-full bg-gray-200 rounded-full h-1.5 mt-1 w-32">
+                                    <div class="bg-green-500 h-1.5 rounded-full transition-all duration-500" style="width: ${(currentScore/session.max)*100}%"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-4">
+                            <div class="text-right">
+                                <span class="text-xl font-black text-gray-800 session-score" id="score_${session.id}">${currentScore}</span>
+                                <span class="text-gray-400 text-xs font-medium">/ ${session.max}</span>
+                            </div>
+                            <i class="${chevronClass}" id="chevron_${session.id}"></i>
+                        </div>
+                    </div>
+                    
+                    <div id="content_${session.id}" class="${contentClass}">
+                        <div class="p-4 space-y-4">
+                            ${renderIndicators(session)}
+                            <div class="mt-4">
+                                <label class="text-xs font-bold text-gray-500 uppercase block mb-2">Observaciones y Feedback</label>
+                                <textarea 
+                                    class="w-full bg-yellow-50 border border-yellow-100 rounded-lg p-3 text-sm focus:ring-2 focus:ring-yellow-400 focus:outline-none transition-all" 
+                                    rows="2" 
+                                    placeholder="Anotaciones para el equipo..."
+                                    oninput="updateObservation('${session.id}', this.value)">${teamsData[currentTeamId].observations[session.id] || ''}</textarea>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function renderIndicators(session) {
+            return session.indicators.map((ind, idx) => {
+                const val = teamsData[currentTeamId].scores[`${session.id}_${idx}`] || 0;
+                return `
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-2 border-b border-gray-50 last:border-0">
+                        <span class="text-sm text-gray-700 flex-1">${ind}</span>
+                        <div class="flex gap-1">
+                            ${[1, 2, 3, 4].map(n => `
+                                <button 
+                                    class="score-btn w-8 h-8 rounded flex items-center justify-center text-sm font-medium text-gray-500 ${val === n ? 'active' : 'bg-white'}"
+                                    data-val="${n}"
+                                    onclick="setScore('${session.id}', ${idx}, ${n})">
+                                    ${n}
+                                </button>
+                            `).join('')}
+                            <button class="w-8 h-8 rounded flex items-center justify-center text-gray-300 hover:text-red-400 hover:bg-red-50 transition-colors ml-1" onclick="setScore('${session.id}', ${idx}, 0)" title="Limpiar">
+                                <i class="fa-solid fa-xmark text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // --- LÓGICA ---
+
+        function switchTeam(id) {
+            currentTeamId = id;
+            renderUI();
+            updateGlobalStats();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function toggleAccordion(id) {
+            const content = document.getElementById(`content_${id}`);
+            const chevron = document.getElementById(`chevron_${id}`);
+            
+            const willOpen = !content.classList.contains('open');
+            
+            if (willOpen) {
+                content.classList.add('open');
+                chevron.classList.add('rotate');
+                openSessionIds.add(id);
+            } else {
+                content.classList.remove('open');
+                chevron.classList.remove('rotate');
+                openSessionIds.delete(id);
+            }
+        }
+
+        function updateMember(role, value) {
+            teamsData[currentTeamId].members[role] = value;
+            saveData();
+        }
+
+        function updateObservation(sessionId, value) {
+            teamsData[currentTeamId].observations[sessionId] = value;
+            saveData();
+        }
+
+        function setScore(sessionId, indicatorIdx, value) {
+            const key = `${sessionId}_${indicatorIdx}`;
+            if (value === 0) {
+                delete teamsData[currentTeamId].scores[key];
+            } else {
+                teamsData[currentTeamId].scores[key] = value;
+            }
+            saveData();
+            
+            // Actualizar UI localmente sin recargar todo para mejor rendimiento
+            renderUI(); // Re-render to update bars and active states (fast enough)
+            updateGlobalStats();
+        }
+
+        function updateGlobalStats() {
+            const teamScores = teamsData[currentTeamId].scores;
+            let total = 0;
+            Object.values(teamScores).forEach(val => total += val);
+            
+            const percentage = Math.round((total / MAX_SCORE) * 100);
+            
+            // Actualizar Header
+            document.getElementById('headerScore').innerText = total;
+            const gradeEl = document.getElementById('headerGrade');
+            
+            let gradeInfo = { text: 'Insuficiente', color: 'text-red-500' };
+            if (percentage >= 90) gradeInfo = { text: 'Sobresaliente', color: 'text-green-600' };
+            else if (percentage >= 75) gradeInfo = { text: 'Notable', color: 'text-blue-600' };
+            else if (percentage >= 60) gradeInfo = { text: 'Bien', color: 'text-yellow-600' };
+            else if (percentage >= 50) gradeInfo = { text: 'Suficiente', color: 'text-orange-500' };
+            
+            gradeEl.innerText = `${gradeInfo.text} (${(total/16.8).toFixed(1)})`;
+            gradeEl.className = `text-sm font-bold mt-1 ${gradeInfo.color}`;
+
+            // Actualizar Footer
+            document.getElementById('footerPoints').innerText = total;
+            document.getElementById('footerPercentage').innerText = `${percentage}%`;
+        }
+
+        function saveData() {
+            localStorage.setItem('sembrandoFuturoData', JSON.stringify(teamsData));
+        }
+
+        function resetearDatos() {
+            if(confirm('¿Estás seguro de borrar TODOS los datos de todos los equipos?')) {
+                localStorage.removeItem('sembrandoFuturoData');
+                location.reload();
+            }
+        }
+
+        // --- EXPORTACIÓN Y RESUMEN ---
+
+        function mostrarResumen() {
+            const modal = document.getElementById('summaryModal');
+            const content = document.getElementById('summaryContent');
+            modal.classList.remove('hidden');
+            
+            let html = `<table class="w-full text-sm border-collapse">
+                <thead>
+                    <tr class="bg-gray-100 text-gray-600 border-b border-gray-200">
+                        <th class="p-3 text-left">Equipo</th>
+                        ${SESSIONS.map(s => `<th class="p-3 text-center hidden md:table-cell">${s.id.toUpperCase()}</th>`).join('')}
+                        <th class="p-3 text-center font-bold">TOTAL</th>
+                        <th class="p-3 text-center">Gráfico</th>
+                    </tr>
+                </thead>
+                <tbody>`;
+            
+            for (let i = 1; i <= TOTAL_TEAMS; i++) {
+                const team = teamsData[i];
+                let teamTotal = 0;
+                let sessionScores = SESSIONS.map(s => {
+                    let sTotal = 0;
+                    s.indicators.forEach((_, idx) => sTotal += (team.scores[`${s.id}_${idx}`] || 0));
+                    teamTotal += sTotal;
+                    return sTotal;
+                });
+                
+                const pct = Math.round((teamTotal / MAX_SCORE) * 100);
+                let barColor = pct < 50 ? 'bg-red-400' : (pct < 70 ? 'bg-yellow-400' : (pct < 90 ? 'bg-blue-400' : 'bg-green-500'));
+
+                html += `
+                    <tr class="border-b border-gray-50 hover:bg-gray-50">
+                        <td class="p-3 font-medium text-gray-800">${team.name}</td>
+                        ${sessionScores.map(s => `<td class="p-3 text-center text-gray-500 hidden md:table-cell">${s}</td>`).join('')}
+                        <td class="p-3 text-center font-black text-gray-800">${teamTotal}</td>
+                        <td class="p-3 w-32">
+                            <div class="w-full bg-gray-100 rounded-full h-2">
+                                <div class="${barColor} h-2 rounded-full" style="width: ${pct}%"></div>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }
+            html += '</tbody></table>';
+            content.innerHTML = html;
+        }
+
+        function exportarJSON() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(teamsData, null, 2));
+            const downloadAnchor = document.createElement('a');
+            downloadAnchor.setAttribute("href", dataStr);
+            downloadAnchor.setAttribute("download", `Evaluacion_SembrandoFuturo_${new Date().toISOString().slice(0,10)}.json`);
+            document.body.appendChild(downloadAnchor);
+            downloadAnchor.click();
+            downloadAnchor.remove();
+        }
+    </script>
+</body>
+</html>
